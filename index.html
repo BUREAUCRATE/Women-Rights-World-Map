@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atlas des Droits des Femmes</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/css/jsvectormap.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+
+    <style>
+        body {
+            margin: 0; padding: 0;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #000000 100%);
+            color: white; font-family: 'Roboto', sans-serif;
+            display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+            overflow-x: hidden;
+        }
+        h1 {
+            font-family: 'Montserrat', sans-serif; margin-top: 20px;
+            text-transform: uppercase; letter-spacing: 2px; color: #f1c40f;
+            text-shadow: 0 0 10px rgba(241, 196, 15, 0.3); text-align: center;
+        }
+        
+        .controls {
+            display: flex; gap: 15px; margin-bottom: 20px; margin-top: 10px;
+            flex-wrap: wrap; justify-content: center; z-index: 10;
+        }
+        .btn-theme {
+            background: rgba(255,255,255,0.05); border: 1px solid #555;
+            color: #aaa; padding: 10px 20px; border-radius: 4px;
+            cursor: pointer; font-family: 'Montserrat', sans-serif; font-size: 13px;
+            text-transform: uppercase; transition: all 0.3s; backdrop-filter: blur(5px); font-weight: bold;
+        }
+        .btn-theme:hover { border-color: #f1c40f; color: #f1c40f; }
+        .btn-theme.active {
+            background: rgba(241, 196, 15, 0.2); color: #f1c40f;
+            border-color: #f1c40f; box-shadow: 0 0 15px rgba(241, 196, 15, 0.2);
+        }
+
+        .main-container {
+            display: flex; width: 100%; justify-content: center; position: relative;
+        }
+
+        #map-wrapper {
+            width: 90%; max-width: 900px; height: 500px;
+            margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1);
+            box-shadow: 0 0 30px rgba(0,0,0,0.5) inset; border-radius: 8px;
+            background-color: rgba(255,255,255,0.02); position: relative;
+            transition: width 0.3s;
+        }
+
+        .timeline-container {
+            width: 80%; max-width: 600px; text-align: center;
+            background: rgba(255,255,255,0.05); padding: 15px 25px;
+            border-radius: 15px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 30px; z-index: 10;
+        }
+        .year-display {
+            font-size: 32px; font-weight: bold; color: #f1c40f; font-family: 'Montserrat', sans-serif;
+        }
+        input[type=range] {
+            width: 100%; accent-color: #f1c40f; cursor: pointer; margin: 15px 0;
+        }
+        .info-text {
+            min-height: 40px; font-size: 14px; color: #ccc; font-style: italic;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        /* --- PANNEAU HISTORIQUE --- */
+        #history-panel {
+            position: absolute; right: 0; top: 0;
+            width: 320px; height: 500px;
+            background: rgba(20, 20, 35, 0.95);
+            border-left: 1px solid #f1c40f;
+            border-radius: 8px 0 0 8px;
+            transform: translateX(100%); transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            z-index: 100; display: flex; flex-direction: column;
+            box-shadow: -10px 0 20px rgba(0,0,0,0.5);
+        }
+        #history-panel.open { transform: translateX(0); }
+        
+        /* BOUTON D'OUVERTURE (Languette) */
+        #history-toggle {
+            position: absolute; left: -50px; top: 20px;
+            width: 50px; height: 50px; 
+            background: #f1c40f; color: #000;
+            border-radius: 8px 0 0 8px; 
+            display: flex; justify-content: center; align-items: center;
+            cursor: pointer; font-size: 20px; 
+            box-shadow: -5px 0 15px rgba(241, 196, 15, 0.4);
+            transition: all 0.3s;
+        }
+        
+        /* L'animation pour attirer l'attention */
+        @keyframes pulse-yellow {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(241, 196, 15, 0.7); }
+            70% { transform: scale(1.1); box-shadow: 0 0 0 15px rgba(241, 196, 15, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(241, 196, 15, 0); }
+        }
+        
+        .pulsing {
+            animation: pulse-yellow 2s infinite;
+        }
+
+        .history-header {
+            padding: 15px; border-bottom: 1px solid rgba(255,255,255,0.1);
+            background: rgba(0,0,0,0.3); font-family: 'Montserrat', sans-serif;
+            font-weight: bold; color: #f1c40f; display: flex; justify-content: space-between; align-items: center;
+        }
+        .history-content { flex: 1; overflow-y: auto; padding: 10px; }
+        .history-content::-webkit-scrollbar { width: 6px; }
+        .history-content::-webkit-scrollbar-thumb { background: #555; border-radius: 3px; }
+
+        .hist-item {
+            display: flex; margin-bottom: 10px; font-size: 13px;
+            border-bottom: 1px solid rgba(255,255,255,0.05); padding-bottom: 8px;
+        }
+        .hist-year { font-weight: bold; color: #2ecc71; width: 50px; flex-shrink: 0; }
+        .hist-desc { color: #ddd; }
+        .hist-item.denied .hist-year { color: #e74c3c; } 
+        .hist-item.denied .hist-desc { color: #e74c3c; }
+
+        .legend { display: flex; gap: 20px; font-size: 12px; margin-bottom: 10px; flex-wrap: wrap; justify-content: center;}
+        .dot { width: 10px; height: 10px; display: inline-block; border-radius: 50%; margin-right: 5px; }
+        .credits { margin-top: auto; padding: 20px; font-size: 10px; color: #555; text-align: center; width: 100%; }
+        .jvm-tooltip { background-color: #000; border: 1px solid #f1c40f; color: white; padding: 5px 10px; border-radius: 4px; z-index: 1000;}
+    </style>
+</head>
+<body>
+
+    <h1>ATLAS DES DROITS DES FEMMES</h1>
+
+    <div class="controls">
+        <button class="btn-theme active" onclick="setTheme('vote')">🗳️ Citoyenneté (Vote)</button>
+        <button class="btn-theme" onclick="setTheme('bank')">💳 Finances (Banque)</button>
+        <button class="btn-theme" onclick="setTheme('work')">💼 Liberté Pro (Travail)</button>
+    </div>
+
+    <div class="legend">
+        <span><span class="dot" style="background:#2ecc71"></span>Droit Acquis</span>
+        <span><span class="dot" style="background:#e74c3c"></span>Révocation / Interdit</span>
+    </div>
+
+    <div class="main-container">
+        <div id="map-wrapper"></div>
+
+        <div id="history-panel">
+            <div id="history-toggle" class="pulsing" onclick="toggleHistory()" title="Ouvrir la chronologie détaillée">
+                <i class="fas fa-chevron-left" id="toggle-icon"></i>
+            </div>
+            <div class="history-header">
+                <span id="hist-title">Chronologie</span>
+                <i class="fas fa-times" style="cursor:pointer" onclick="toggleHistory()"></i>
+            </div>
+            <div class="history-content" id="history-list"></div>
+        </div>
+    </div>
+
+    <div class="timeline-container">
+        <div class="year-display">ANNÉE : <span id="year-val">1900</span></div>
+        <input type="range" id="time-slider" min="1890" max="2024" value="1900" oninput="updateMapState()">
+        <div class="info-text" id="dynamic-info">Voyagez dans le temps avec le curseur.</div>
+    </div>
+
+    <div class="credits">Réalisation : Axel Pic, Pierre-Louis Gousset, Adrien Fang, Pierre.S</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/js/jsvectormap.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsvectormap@1.5.3/dist/maps/world-merc.js"></script>
+
+<script>
+    // --- 1. CONFIGURATION GROUPES ---
+    const geoGroups = {
+        'oceania': ['AU', 'NZ', 'PG', 'FJ', 'SB', 'VU', 'NC', 'PF'],
+        'north_america': ['US', 'CA', 'GL', 'BM'],
+        'latin_america': ['MX', 'GT', 'HN', 'SV', 'NI', 'CR', 'PA', 'CU', 'DO', 'HT', 'JM', 'TT', 'BS', 'BB', 'BR', 'AR', 'CO', 'PE', 'VE', 'CL', 'EC', 'BO', 'PY', 'UY', 'GY', 'SR', 'GF'],
+        'europe_west_nord': ['FR', 'DE', 'GB', 'IT', 'ES', 'PT', 'BE', 'NL', 'DK', 'SE', 'NO', 'FI', 'IS', 'IE', 'CH', 'AT', 'LU', 'MT', 'CY'],
+        'russia_bloc': ['RU', 'UA', 'BY', 'KZ', 'KG', 'UZ', 'TJ', 'TM', 'MD', 'GE', 'AZ', 'AM', 'PL', 'CZ', 'HU', 'RO', 'BG', 'RS', 'HR', 'EE', 'LV', 'LT', 'SK', 'SI', 'BA', 'MK', 'ME', 'AL', 'MN'],
+        'middle_east': ['SA', 'IR', 'IQ', 'SY', 'JO', 'LB', 'IL', 'TR', 'YE', 'OM', 'AE', 'QA', 'KW', 'BH', 'PS'],
+        'asia': ['CN', 'JP', 'KR', 'KP', 'TW', 'IN', 'PK', 'BD', 'LK', 'NP', 'BT', 'MV', 'ID', 'VN', 'TH', 'MY', 'PH', 'MM', 'KH', 'LA', 'SG', 'BN', 'TL'],
+        'africa_north': ['EG', 'DZ', 'MA', 'TN', 'LY', 'SD', 'EH', 'MR'],
+        'africa_sub': ['ZA', 'NG', 'ET', 'KE', 'TZ', 'GH', 'CI', 'SN', 'CM', 'AO', 'MZ', 'ZW', 'UG', 'RW', 'CD', 'CG', 'GA', 'MG', 'NE', 'ML', 'BF', 'TD', 'SS', 'SO', 'DJ', 'ER', 'GM', 'GW', 'GN', 'SL', 'LR', 'TG', 'BJ', 'GQ', 'CF', 'BI', 'ZM', 'MW', 'BW', 'NA', 'LS', 'SZ', 'KM', 'SC', 'MU', 'CV', 'ST']
+    };
+
+    const countryNames = {
+        'NZ': 'Nouvelle-Zélande', 'AU': 'Australie', 'FI': 'Finlande', 'NO': 'Norvège', 'US': 'États-Unis', 'GB': 'Royaume-Uni', 'DE': 'Allemagne',
+        'FR': 'France', 'IT': 'Italie', 'JP': 'Japon', 'CN': 'Chine', 'IN': 'Inde', 'BR': 'Brésil', 'MX': 'Mexique', 'CH': 'Suisse',
+        'ES': 'Espagne', 'PT': 'Portugal', 'SA': 'Arabie Saoudite', 'AF': 'Afghanistan', 'IR': 'Iran', 'TR': 'Turquie', 'ZA': 'Afrique du Sud',
+        'RU': 'Russie', 'CA': 'Canada', 'SE': 'Suède', 'DK': 'Danemark', 'NL': 'Pays-Bas', 'BE': 'Belgique', 'EG': 'Égypte',
+        'LK': 'Sri Lanka', 'MN': 'Mongolie', 'TH': 'Thaïlande', 'MM': 'Myanmar', 'ML': 'Mali', 'TD': 'Tchad', 'MR': 'Mauritanie',
+        'SN': 'Sénégal', 'CI': 'Côte d\'Ivoire', 'ID': 'Indonésie', 'PK': 'Pakistan', 'BD': 'Bangladesh', 'PL': 'Pologne',
+        'VN': 'Vietnam', 'KR': 'Corée du Sud'
+    };
+
+    // --- 2. DONNÉES HISTORIQUES ---
+    
+    const defaultDates = {
+        vote: { 'oceania': 1902, 'europe_west_nord': 1944, 'russia_bloc': 1917, 'north_america': 1920, 'asia': 1947, 'latin_america': 1950, 'africa_sub': 1960, 'africa_north': 1960, 'middle_east': 2000 },
+        bank: { 'russia_bloc': 1920, 'europe_west_nord': 1960, 'north_america': 1960, 'oceania': 1960, 'latin_america': 1970, 'asia': 1980, 'africa_sub': 1980, 'africa_north': 1990, 'middle_east': 2018 },
+        work: { 'russia_bloc': 1920, 'europe_west_nord': 1965, 'north_america': 1930, 'latin_america': 1960, 'oceania': 1950, 'asia': 1950, 'africa_sub': 1970, 'africa_north': 1990, 'middle_east': 2010 }
+    };
+
+    const complexData = {
+        vote: {
+            'NZ': 1893, 'AU': 1902, 'FI': 1906, 'NO': 1913, 'DK': 1915, 'IS': 1915, 'RU': 1917, 'CA': 1918, 'DE': 1918, 'PL': 1918, 
+            'US': 1920, 'SE': 1921, 'GB': 1928, 'BR': 1932, 'TR': 1934, 'PH': 1937, 'FR': 1944, 'IT': 1945, 'JP': 1945, 
+            'CN': 1949, 'IN': 1950, 'MX': 1953, 'CO': 1954, 'EG': 1956, 'ZA': 1930, 'CH': 1971, 'PT': 1974,
+            'KW': 2005, 'AE': 2006, 'SA': 2015, 'VA': 9999,
+            'MN': 1924, 'LK': 1931, 'TH': 1932, 'MM': 1935, 'PK': 1947, 'BD': 1947, 'ID': 1945, 'ML': 1956, 'TD': 1958, 'SN': 1945, 'MR': 1961,
+            'AF': [
+                { start: 0, end: 1963, status: 'default' },
+                { start: 1964, end: 1995, status: 'acquired' }, 
+                { start: 1996, end: 2001, status: 'denied' }, 
+                { start: 2002, end: 2020, status: 'acquired' }, 
+                { start: 2021, end: 9999, status: 'denied' } 
+            ]
+        },
+        bank: {
+            'FR': 1965, 'US': 1974, 'ES': 1975, 'GB': 1975, 'DE': 1958, 'CH': 1985, 'BR': 1962, 'TR': 2002,
+            'MN': 1924, 'LK': 1978, 'ML': 2011, 'TD': 1990, 'MR': 2001,
+            'AF': [
+                { start: 0, end: 1963, status: 'default' },
+                { start: 1964, end: 1995, status: 'acquired' },
+                { start: 1996, end: 2001, status: 'denied' },
+                { start: 2002, end: 2020, status: 'acquired' },
+                { start: 2021, end: 9999, status: 'denied' } 
+            ],
+            'IR': 9999, 'SD': 9999, 'YE': 9999
+        },
+        work: {
+            'FR': 1965, 'DE': 1977, 'ES': 1975, 'CH': 1985, 'BR': 1962, 'TR': 2002, 'JP': 1985, 'SA': 2017,
+            'MN': 1924, 'LK': 1978, 'ML': 1962, 'TD': 1966,
+            'AF': [
+                { start: 0, end: 1963, status: 'default' },
+                { start: 1964, end: 1995, status: 'acquired' },
+                { start: 1996, end: 2001, status: 'denied' },
+                { start: 2002, end: 2020, status: 'acquired' },
+                { start: 2021, end: 9999, status: 'denied' } 
+            ],
+            'YE': 9999, 'IR': 9999
+        }
+    };
+
+    const infosDB = {
+        vote: { title: "Droit de Vote", msg: "Déplacez le curseur pour voir l'évolution." },
+        bank: { title: "Comptes Bancaires", msg: "L'indépendance financière est récente." },
+        work: { title: "Liberté Pro", msg: "Fin de l'autorisation maritale." }
+    };
+
+    let currentCategory = 'vote';
+    let mapInstance;
+    const slider = document.getElementById('time-slider');
+    const yearVal = document.getElementById('year-val');
+    const infoText = document.getElementById('dynamic-info');
+    const buttons = document.querySelectorAll('.btn-theme');
+    const historyPanel = document.getElementById('history-panel');
+    const historyList = document.getElementById('history-list');
+    const toggleBtn = document.getElementById('history-toggle');
+    const toggleIcon = document.getElementById('toggle-icon');
+
+    function initMap() {
+        if (typeof jsVectorMap === 'undefined') {
+            document.getElementById('map-wrapper').innerHTML = "<p style='padding:50px; text-align:center'>Erreur.</p>";
+            return;
+        }
+
+        mapInstance = new jsVectorMap({
+            selector: '#map-wrapper',
+            map: 'world_merc',
+            backgroundColor: 'transparent',
+            draggable: true, zoomButtons: true,
+            regionStyle: {
+                initial: { fill: '#2c3e50', stroke: '#1a1a2e', strokeWidth: 0.5, fillOpacity: 1 },
+                hover: { fillOpacity: 0.8 }
+            },
+            series: {
+                regions: [{
+                    attribute: 'fill',
+                    scale: { 'acquired': '#2ecc71', 'default': '#2c3e50', 'denied': '#e74c3c' },
+                    values: {}
+                }]
+            }
+        });
+        
+        generateHistoryList();
+        updateMapState();
+    }
+
+    function setTheme(theme) {
+        currentCategory = theme;
+        buttons.forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        
+        slider.value = 1890;
+        infoText.innerText = infosDB[theme].msg;
+        document.getElementById('hist-title').innerText = "Chronologie : " + infosDB[theme].title;
+
+        generateHistoryList();
+        updateMapState();
+    }
+
+    function toggleHistory() {
+        historyPanel.classList.toggle('open');
+        
+        // GESTION DE L'ANIMATION ET DE L'ICONE
+        if (historyPanel.classList.contains('open')) {
+            toggleBtn.classList.remove('pulsing'); // Arrête de clignoter quand ouvert
+            toggleIcon.classList.remove('fa-chevron-left');
+            toggleIcon.classList.add('fa-chevron-right');
+        } else {
+            toggleIcon.classList.remove('fa-chevron-right');
+            toggleIcon.classList.add('fa-chevron-left');
+        }
+    }
+
+    function generateHistoryList() {
+        historyList.innerHTML = "";
+        let events = [];
+        const exceptions = complexData[currentCategory];
+
+        for (const [code, rule] of Object.entries(exceptions)) {
+            let label = countryNames[code] || code;
+            
+            if (Array.isArray(rule)) {
+                rule.forEach(p => {
+                    if(p.start > 1890 && p.start < 2025) {
+                        let type = p.status === 'denied' ? 'denied' : 'normal';
+                        let suffix = p.status === 'denied' ? ' (Révoqué)' : ' (Acquis)';
+                        if(p.status !== 'default') {
+                            events.push({ year: p.start, label: label + suffix, type: type });
+                        }
+                    }
+                });
+            } else {
+                if (rule !== 9999) {
+                    events.push({ year: rule, label: label, type: 'normal' });
+                } else {
+                    events.push({ year: 2024, label: label + " (Toujours interdit)", type: 'denied' });
+                }
+            }
+        }
+
+        events.sort((a, b) => a.year - b.year);
+
+        events.forEach(evt => {
+            const div = document.createElement('div');
+            div.className = 'hist-item ' + (evt.type === 'denied' ? 'denied' : '');
+            div.innerHTML = `<div class="hist-year">${evt.year}</div><div class="hist-desc">${evt.label}</div>`;
+            historyList.appendChild(div);
+        });
+    }
+
+    function updateMapState() {
+        const year = parseInt(slider.value);
+        yearVal.innerText = year;
+        
+        let newValues = {};
+        const currentDataDates = defaultDates[currentCategory];
+        
+        // Groupes
+        for (const [groupName, countryCodes] of Object.entries(geoGroups)) {
+            const groupYear = currentDataDates[groupName];
+            let status = (year >= groupYear) ? 'acquired' : 'default';
+            countryCodes.forEach(code => newValues[code] = status);
+        }
+
+        // Exceptions
+        const exceptions = complexData[currentCategory];
+        if (exceptions) {
+            for (const [code, rule] of Object.entries(exceptions)) {
+                let status = 'default';
+                if (Array.isArray(rule)) {
+                    const period = rule.find(p => year >= p.start && year <= p.end);
+                    if (period) status = period.status;
+                } else {
+                    if (year === 2024 && rule === 9999) status = 'denied';
+                    else if (year >= rule && rule !== 9999) status = 'acquired';
+                }
+                newValues[code] = status;
+            }
+        }
+
+        if(mapInstance) mapInstance.series.regions[0].setValues(newValues);
+    }
+
+    window.addEventListener('load', initMap);
+
+</script>
+</body>
+</html>
